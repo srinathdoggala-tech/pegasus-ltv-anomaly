@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+
+# Secrets & local env
+.env
+.env.local
+*.key
+*.pem
+
+# Tooling caches & spend ledger
+.pytest_cache/
+.ruff_cache/
+.cache/
+.DS_Store
+Thumbs.db
+
+# Local backup of unrelated pre-existing workspace files (never committed)
+.local_backup/
+
+# Ad-hoc scratch run outputs (committed canonical runs live under results/)
+runs/

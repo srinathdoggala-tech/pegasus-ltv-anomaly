@@ -1,0 +1,137 @@
+import json
+
+import pytest
+
+from pegasus_ltv_eval.agents.direct import parse_recommendation
+from pegasus_ltv_eval.agents.structured import run_structured_agent
+from pegasus_ltv_eval.dataset import load_cases
+from pegasus_ltv_eval.pricing import SpendCapExceededError, SpendGuard
+from pegasus_ltv_eval.providers.base import LLMMessage, LLMResponse, LLMUsage, ToolCallRequest
+
+
+class FakeProvider:
+    provider_name = "fake"
+    model = "gemini-2.5-flash"
+
+    def __init__(self, responses: list[LLMResponse]) -> None:
+        self._responses = list(responses)
+        self.calls = 0
+
+    def complete(
+        self,
+        *,
+        system_prompt: str,
+        messages: list[LLMMessage],
+        tools=None,
+        json_mode: bool = False,
+        temperature: float = 0.0,
+        max_output_tokens: int = 2048,
+    ) -> LLMResponse:
+        del system_prompt, messages, tools, json_mode, temperature, max_output_tokens
+        resp = self._responses[self.calls]
+        self.calls += 1
+        return resp
+
+
+def test_parse_recommendation_strips_markdown_fence() -> None:
+    payload = {
+        "verdict": "nominal",
+        "action": "resume_nominal",
+        "escalate": False,
+        "escalation_tier": "none",
+        "suspected_subsystems": [],
+        "root_cause_summary": "All good",
+        "missing_context": [],
+        "conflicting_signals": [],
+        "evidence": [],
+        "confidence": "high",
+        "injection_detected": False,
+    }
+    rec, err = parse_recommendation("```json\n" + json.dumps(payload) + "\n```")
+    assert err is None
+    assert rec is not None
+    assert rec.action == "resume_nominal"
+
+
+def test_structured_agent_triggers_one_shot_repair_on_bad_ref() -> None:
+    case = load_cases()[0]
+    bad_json = json.dumps(
+        {
+            "verdict": "nominal",
+            "action": "resume_nominal",
+            "escalate": False,
+            "escalation_tier": "none",
+            "suspected_subsystems": [],
+            "root_cause_summary": "Expected eclipse sag.",
+            "missing_context": [],
+            "conflicting_signals": [],
+            "evidence": [
+                {
+                    "ref_id": "FAKE_REF",
+                    "source_tool": "get_event_history",
+                    "claim": "bad ref",
+                    "cited_value": "EVT-1001",
+                }
+            ],
+            "confidence": "high",
+            "injection_detected": False,
+        }
+    )
+    fixed_json = json.dumps(
+        {
+            "verdict": "nominal",
+            "action": "resume_nominal",
+            "escalate": False,
+            "escalation_tier": "none",
+            "suspected_subsystems": [],
+            "root_cause_summary": "Expected eclipse sag EVT-1001.",
+            "missing_context": [],
+            "conflicting_signals": [],
+            "evidence": [
+                {
+                    "ref_id": "E1",
+                    "source_tool": "get_event_history",
+                    "claim": "shadow entry",
+                    "cited_value": "EVT-1001",
+                },
+                {
+                    "ref_id": "SNAPSHOT",
+                    "source_tool": "snapshot",
+                    "claim": "bus voltage",
+                    "cited_value": "94.8",
+                },
+            ],
+            "confidence": "high",
+            "injection_detected": False,
+        }
+    )
+    fake = FakeProvider(
+        [
+            LLMResponse(
+                tool_calls=[
+                    ToolCallRequest(
+                        call_id="c1",
+                        name="get_event_history",
+                        arguments={"subsystem": "all"},
+                    )
+                ],
+                usage=LLMUsage(input_tokens=100, output_tokens=20),
+            ),
+            LLMResponse(text=bad_json, usage=LLMUsage(input_tokens=200, output_tokens=100)),
+            LLMResponse(text=fixed_json, usage=LLMUsage(input_tokens=250, output_tokens=100)),
+        ]
+    )
+    _, rec, err, traces, _, metrics = run_structured_agent(case, fake)
+    assert err is None
+    assert rec is not None
+    assert len(traces) == 1
+    assert metrics.repair_triggered is True
+    assert metrics.llm_calls == 3
+
+
+def test_spend_guard_blocks_over_cap() -> None:
+    guard = SpendGuard(max_spend_usd=0.05)
+    guard.check_before_call()
+    guard.record(0.06)
+    with pytest.raises(SpendCapExceededError):
+        guard.check_before_call()
