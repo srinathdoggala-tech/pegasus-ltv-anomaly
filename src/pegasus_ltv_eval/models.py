@@ -173,7 +173,7 @@ class GroundTruth(BaseModel):
 class TelemetryCase(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    case_id: str = Field(pattern=r"^PLTV-\d{2}$")
+    case_id: str = Field(pattern=r"^(PLTV|INJ)-\d{2}$")
     title: str
     synthetic: Literal[True] = True
     category: CaseCategory

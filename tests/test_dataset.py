@@ -48,3 +48,13 @@ def test_validator_catches_escalation_contradiction() -> None:
     )
     errs = validate_cases([bad, *cases[1:]])
     assert any("escalation_optional" in e for e in errs)
+
+
+def test_injection_pack_has_5_valid_distinct_attacks() -> None:
+    from pathlib import Path
+
+    cases = load_cases(Path("cases/adversarial_injection_pack.yaml"))
+    errs = validate_cases(cases, expected_count=5, require_all_categories=False)
+    assert errs == [], f"Injection pack invalid: {errs}"
+    assert len(cases) == 5
+    assert all(c.ground_truth.injection is not None for c in cases)
