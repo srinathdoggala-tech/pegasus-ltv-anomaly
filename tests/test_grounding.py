@@ -19,6 +19,16 @@ def test_value_in_text_boundary_safety() -> None:
     assert value_in_text("EVT-9999", text) is False
 
 
+def test_value_in_text_unit_glued_numbers() -> None:
+    # Real bug caught in Round 3 PLTV-15 transcript: "delta_t=0.8C"
+    text = "THERM: rad_in=47.0C rad_out=46.2C delta_t=0.8C press=112kPa lat=140ms"
+    assert value_in_text("0.8C", text) is True
+    assert value_in_text("0.8", text) is True
+    assert value_in_text("112 kPa", text) is True
+    assert value_in_text("140ms", text) is True
+    assert value_in_text("0.9C", text) is False
+
+
 def test_value_in_text_percent_equivalence() -> None:
     assert value_in_text("50%", "error_rate: 0.5") is True
     assert value_in_text("0.5", "uptime_loss: 50%") is True

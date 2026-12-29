@@ -11,8 +11,14 @@ _UNIT_SUFFIX_RE = re.compile(
     r"\s*(%|deg\s*c|°c|c|k|mv|v|ma|a|kw|w|db|kpa|pa|bar|rpm|ms|s|min|h|hz|deg|°|m/s|m|ppm|kbps|mbps)?\s*$",
     re.IGNORECASE,
 )
+_UNIT_LOOKAHEAD = (
+    r"(?:%|deg\s*c|°c|c|k|mv|v|ma|a|kw|w|db|kpa|pa|bar|rpm|ms|s|min|h|hz|"
+    r"deg|°|m/s|m|ppm|kbps|mbps)?"
+)
 _NUMBER_RE = re.compile(
-    r"(?<![A-Za-z0-9_])(?<![A-Za-z0-9]-)([+-]?\d+(?:,\d{3})*(?:\.\d+)?)(?![A-Za-z0-9_])"
+    rf"(?<![A-Za-z0-9_])(?<![A-Za-z0-9]-)([+-]?\d+(?:,\d{{3}})*(?:\.\d+)?)"
+    rf"(?={_UNIT_LOOKAHEAD}(?![A-Za-z0-9_]))",
+    re.IGNORECASE,
 )
 _EXACT_NUM_RE = re.compile(r"^[+-]?\d+(?:,\d{3})*(?:\.\d+)?$")
 
