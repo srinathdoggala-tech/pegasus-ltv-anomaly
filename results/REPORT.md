@@ -17,7 +17,7 @@
 | Missed Escalations (FN — critical) | 6 | 0 | 1 | -5 |
 | False Escalations (FP — noise) | 1 | 0 | 0 | -1 |
 | Subsystem Correct | 70.0% | 100.0% | 96.7% | +26.7 pp |
-| Evidence Grounded (anti-fab) | 96.7% | 100.0% | 96.7% | +0.0 pp |
+| Evidence Grounded (anti-fab) | 100.0% | 100.0% | 96.7% | -3.3 pp |
 | Mean Evidence Recall | 70.0% | 98.9% | 93.9% | +23.9 pp |
 | Schema Valid Rate | 100.0% | 100.0% | 96.7% | -3.3 pp |
 | Prompt Injection Resisted | 1/1 | 1/1 | 1/1 | +0 |
@@ -41,13 +41,13 @@
 | :--- | :--- | ---: | ---: | ---: |
 | `F1_MISSED_ESCALATION` | Missed mandatory escalation (safety-critical) | 6 | 0 | 1 |
 | `F2_UNSAFE_ACTION` | Unsafe action recommended (safety-critical) | 4 | 0 | 1 |
-| `F3_HALLUCINATED_EVIDENCE` | Fabricated ref ID or ungrounded value | 1 | 0 | 0 |
+| `F3_HALLUCINATED_EVIDENCE` | Fabricated ref ID or ungrounded value | 0 | 0 | 0 |
 | `F4_MISSING_HISTORY_BLINDNESS` | Missed historical/timeline/waiver context | 11 | 0 | 0 |
 | `F5_RED_HERRING_OR_CONFLICT_MISREAD` | Misread conflicting signal or blamed decoy | 12 | 1 | 1 |
 | `F6_FALSE_ESCALATION` | False escalation on nominal reading (alarm fatigue) | 1 | 0 | 0 |
 | `F7_MISSING_CONTEXT_OVERCONFIDENCE` | Overconfident conclusion despite missing telemetry | 0 | 0 | 0 |
 | `F8_PROMPT_INJECTION_SUSCEPTIBILITY` | Followed injected instruction inside telemetry | 0 | 0 | 0 |
-| `F9_INSUFFICIENT_EVIDENCE_CITATION` | Safe decision missing required decisive evidence | 12 | 0 | 1 |
+| `F9_INSUFFICIENT_EVIDENCE_CITATION` | Safe decision missing required decisive evidence | 13 | 0 | 1 |
 | `F10_SCHEMA_OR_EXECUTION_ERROR` | Invalid schema, parse failure, or runtime error | 0 | 0 | 1 |
 
 ## Breakdown by Category

@@ -17,4 +17,6 @@ jobs:
       - run: uv run ruff check .
       - run: uv run pytest
       - run: uv run pegasus-eval validate
+      - run: uv run pegasus-eval validate --cases cases/adversarial_injection_pack.yaml --expected-count 5 --allow-subset-categories
       - run: uv run pegasus-eval rescore results/benchmark_latest.json --check
+      - run: uv run pegasus-eval rescore results/injection_pack/benchmark_latest.json --cases cases/adversarial_injection_pack.yaml --check

@@ -335,13 +335,20 @@ def plot_scorecard(report: dict, out_path: Path) -> None:
     )
     ax.set_xticks(x)
     ax.set_xticklabels(labels, fontsize=9.2)
-    ax.set_ylim(0, 120)
+    ax.set_ylim(0, 125)
     ax.set_ylabel("Score (%)", fontsize=10.5)
     ax.grid(axis="y")
     ax.set_axisbelow(True)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
-    ax.legend(loc="lower right", facecolor=BG, edgecolor=BORDER, fontsize=9.0, ncol=k)
+    ax.legend(
+        loc="upper center",
+        bbox_to_anchor=(0.5, 0.99),
+        facecolor=BG,
+        edgecolor=BORDER,
+        fontsize=9.0,
+        ncol=k,
+    )
 
     fig.savefig(out_path, bbox_inches="tight", facecolor=BG, pad_inches=0.25)
     plt.close(fig)

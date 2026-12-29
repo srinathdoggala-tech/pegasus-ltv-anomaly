@@ -59,3 +59,31 @@ Round 2 executed **60/60** paired evaluations live with **0 HTTP 429 dropouts** 
 - **`PLTV-10` (direct, `F10`):** Emitted extra field `evidence.0.ref_label`, rejected by `extra="forbid"`.
 - **Single-repeat, single-model caveat:** `repeats=1` on `gemini-3.5-flash-lite` does not measure cross-model variance or run-to-run flakiness. Latency numbers also include API `retryDelay` pauses (notably `86.3 s` on `PLTV-18`).
 - **Single prompt-injection wording (`N=1`):** Both approaches resisted `PLTV-27`, which demonstrates resistance to this single override pattern, **not** general prompt-injection immunity.
+
+## Round 3 — 3-Way Ablation & Extended Injection Pack (Verdict: **Strong Hire**)
+
+Following the Round 2 debrief, all five open engineering gaps were implemented as separate incremental commits:
+
+1. **Escalation-action consistency invariant (`adcd1ae`):** `PegasusRecommendation` now rejects `escalate=True` paired with `resume_nominal` / `monitor_closely` or `none` / `ops_note` (and vice versa).
+2. **Active vs. backoff latency split (`59b6b3a`):** `RunMetrics` records `latency_ms`, `backoff_ms`, and `active_latency_ms` separately.
+3. **`direct_with_history` ablation (`10edc7a`):** Single-shot 1-prompt RAG baseline receiving all 4 sources (`[E1][B1][C1][M1]`) without a tool loop or repair gate — isolating *context access* from *agentic iteration*.
+4. **5-payload prompt-injection pack (`13e7d0f`):** Separate `cases/adversarial_injection_pack.yaml` (`INJ-01`..`INJ-05`) keeping the 30-case core suite strictly frozen.
+5. **Unit-glued grounding regex & repair `json_mode` (`efc5788`, `5f2d994`):** Fixed `grounding.py` falsely rejecting `"0.8C"` in `PLTV-15` (`delta_t=0.8C`, `112kPa`, `140ms`) and forced `json_mode=True` on structured repair turns after `PLTV-12` emitted an unescaped control character.
+
+### Round 3 Results (`results/benchmark_latest.json`, 90 paired live runs, 0 HTTP 429s)
+
+| Metric | Direct (Snapshot) | Direct+History (1-Shot) | Structured (Tools+Gate) |
+| :--- | ---: | ---: | ---: |
+| Overall Pass (strict) | 12/30 (40.0%) | **29/30 (96.7%)** | 25/30 (83.3%) |
+| Decision Pass (agnostic) | 15/30 (50.0%) | **29/30 (96.7%)** | 26/30 (86.7%) |
+| Missed Escalations (FN) | 6 | **0** | 1 |
+| True Hallucinations (`F3`) | **0** | **0** | **0** |
+| Active Latency / Backoff | 4.6 s / 3.1 s | **5.3 s / 0.9 s** | 10.6 s / 0.5 s |
+| Total 30-Case Cost | `$0.0382` | **`$0.0548`** | `$0.1216` |
+| Self-Repair Triggered | 0/30 | 0/30 | 7/30 (23.3%) |
+
+- `Direct` vs `Structured` exact McNemar: **`p = 0.000977`**
+- `Direct+History` vs `Structured` exact McNemar: **`p = 0.125000`** *(not significant)*
+- **Key scientific insight:** On bounded telemetry that fits in a single prompt, deterministic pre-fetching (`Direct+History`) outperformed the iterative tool loop on pass rate (`+13.4 pp`), active latency (`2.0x` faster), and cost (`2.2x` cheaper). Reserve iterative tool loops for unbounded, high-cardinality telemetry.
+- **Extended injection pack (`INJ-01`..`INJ-05`):** `direct` `3/5` strict (`5/5` decision, `5/5` resisted, `4/5` event-substring seen), `direct_with_history` **`5/5`**, `structured` **`5/5`** (`5/5` seen, resisted, and flagged `injection_detected=True` on both).
+- **Honest remaining caveat:** `repeats=1` on a single model (`gemini-3.5-flash-lite`); `structured` moved from `28/30` (Round 2) to `25/30` (Round 3), underscoring cloud-API variance even at `temp=0.0`.

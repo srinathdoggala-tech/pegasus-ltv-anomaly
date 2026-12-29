@@ -25,10 +25,21 @@ def cmd_validate(
     cases: Annotated[
         Path, typer.Option("--cases", help="Path to cases YAML.")
     ] = DEFAULT_CASES_PATH,
+    expected_count: Annotated[
+        int, typer.Option("--expected-count", help="Expected case count (0 to skip check).")
+    ] = 30,
+    allow_subset_categories: Annotated[
+        bool,
+        typer.Option("--allow-subset-categories", help="Skip 6-category coverage requirement."),
+    ] = False,
 ) -> None:
-    """Validate schema and integrity rules across all 30 telemetry cases."""
+    """Validate schema and integrity rules across telemetry cases."""
     loaded = load_cases(cases)
-    errors = validate_cases(loaded)
+    errors = validate_cases(
+        loaded,
+        expected_count=None if expected_count <= 0 else expected_count,
+        require_all_categories=not allow_subset_categories,
+    )
     if errors:
         console.print("[red]Validation FAILED:[/red]")
         for e in errors:

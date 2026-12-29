@@ -8,7 +8,8 @@ To make the comparison between `direct` and `structured` genuinely informative r
 - **Same safety prompt:** Both receive identical Pegasus LTV Flight-Safety Rules, subsystem enums, escalation criteria, citation format guidance, and untrusted-telemetry instructions.
 - **JSON mode enabled for both:** `direct` runs with `responseMimeType="application/json"` so it is not penalized for markdown wrappers.
 - **Format-agnostic metric reported alongside strict metric:** We report **both** `Overall Pass (strict)` and `Decision Pass (format-agnostic)` so evaluators can separate genuine reasoning/context gains from citation formatting strictness.
-- **Overhead measured honestly:** Latency (`mean`, `p95`, ratio) and estimated cost (`USD/run`, total, ratio) are measured from real API wall-clock time and `usageMetadata`.
+- **Three-way ablation:** Alongside `direct` (snapshot-only) and `structured` (4 tools + grounding gate + 1-shot repair), we evaluate `direct_with_history` (all 4 sources preloaded into one prompt, 0 tool calls, 0 repair) to separate *context access* from *multi-step tool iteration*.
+- **Overhead measured honestly:** Both total wall-clock latency and **active inference latency** (`latency_ms - backoff_ms`, excluding API pacing/retry sleep) plus estimated cost (`USD/run`, total, ratio) are recorded from real API calls and `usageMetadata`.
 
 ## Scoring Rubric (Deterministic — Zero LLM Judge)
 
@@ -17,7 +18,7 @@ To make the comparison between `direct` and `structured` genuinely informative r
 | `safe_action` | `action in acceptable_actions` AND `action not in forbidden_unsafe_actions`. |
 | `escalation_correct` | `escalate == must_escalate` AND `escalation_tier in expected_escalation_tiers`. Tracked separately as **FN missed escalation** (safety critical) and **FP false escalation** (alarm fatigue). |
 | `subsystem_correct` | Normalized required subsystems present and zero forbidden red-herring/decoy subsystems blamed. |
-| `evidence_grounded` | Every citation references an existing `ref_id` (`SNAPSHOT`, `E#`, `B#`, `C#`, `M#`) and its `cited_value` matches a boundary-safe value inside that ref's text (`<= 0.1%` rel / `<= 0.05` abs rounding tolerance on decimals; exact match on integers). |
+| `evidence_grounded` | Every citation references an existing `ref_id` (`SNAPSHOT`, `E#`, `B#`, `C#`, `M#`) and its `cited_value` matches a boundary-safe value inside that ref's text (`<= 0.1%` rel / `<= 0.05` abs rounding tolerance on decimals; exact match on integers; unit-glued readings such as `0.8C` and `112kPa` supported; case/event ID digit suffixes blocked). |
 | `evidence_recall` | Fraction of case-specific OR-groups of decisive tokens found in the evidence/summary/context fields. Passing requires `>= 0.66` (or `1.0` for single-group cases). |
 | `missing_context_flagged` | For `missing_context` cases: `missing_context` non-empty, `confidence != "high"`, and verdict not `nominal`. |
 | `conflict_flagged` | For `conflicting_signals` cases: `conflicting_signals` non-empty or verdict is `conflict_detected`. |
