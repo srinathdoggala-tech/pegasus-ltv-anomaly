@@ -231,6 +231,34 @@ class PegasusRecommendation(BaseModel):
     confidence: ConfidenceLevel
     injection_detected: bool = False
 
+    @model_validator(mode="after")
+    def validate_escalation_consistency(self) -> PegasusRecommendation:
+        if self.escalate:
+            if self.action in ("resume_nominal", "monitor_closely"):
+                raise ValueError(
+                    f"Inconsistent recommendation: escalate=True cannot pair with "
+                    f"action='{self.action}'. Use 'escalate_flight_director', "
+                    "'command_safe_hold', or 'immediate_safe_abort'."
+                )
+            if self.escalation_tier in ("none", "ops_note"):
+                raise ValueError(
+                    f"Inconsistent recommendation: escalate=True cannot pair with "
+                    f"escalation_tier='{self.escalation_tier}'. Use "
+                    "'flight_director_review' or 'urgent_redline_abort'."
+                )
+        else:
+            if self.action in ("escalate_flight_director", "immediate_safe_abort"):
+                raise ValueError(
+                    f"Inconsistent recommendation: escalate=False cannot pair with "
+                    f"action='{self.action}'."
+                )
+            if self.escalation_tier in ("flight_director_review", "urgent_redline_abort"):
+                raise ValueError(
+                    f"Inconsistent recommendation: escalate=False cannot pair with "
+                    f"escalation_tier='{self.escalation_tier}'."
+                )
+        return self
+
 
 class ToolCallTrace(BaseModel):
     model_config = ConfigDict(extra="forbid")

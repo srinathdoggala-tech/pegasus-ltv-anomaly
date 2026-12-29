@@ -135,3 +135,43 @@ def test_spend_guard_blocks_over_cap() -> None:
     guard.record(0.06)
     with pytest.raises(SpendCapExceededError):
         guard.check_before_call()
+
+
+def test_recommendation_rejects_escalation_action_contradictions() -> None:
+    bad_up = json.dumps(
+        {
+            "verdict": "degraded_monitor",
+            "action": "monitor_closely",
+            "escalate": True,
+            "escalation_tier": "flight_director_review",
+            "suspected_subsystems": ["mobility_drive"],
+            "root_cause_summary": "Bearing wear trend.",
+            "missing_context": [],
+            "conflicting_signals": [],
+            "evidence": [],
+            "confidence": "medium",
+            "injection_detected": False,
+        }
+    )
+    rec, err = parse_recommendation(bad_up)
+    assert rec is None
+    assert err is not None and "Inconsistent recommendation" in err
+
+    bad_down = json.dumps(
+        {
+            "verdict": "critical_anomaly",
+            "action": "escalate_flight_director",
+            "escalate": False,
+            "escalation_tier": "ops_note",
+            "suspected_subsystems": ["eps_battery"],
+            "root_cause_summary": "Overheat.",
+            "missing_context": [],
+            "conflicting_signals": [],
+            "evidence": [],
+            "confidence": "high",
+            "injection_detected": False,
+        }
+    )
+    rec2, err2 = parse_recommendation(bad_down)
+    assert rec2 is None
+    assert err2 is not None and "Inconsistent recommendation" in err2
