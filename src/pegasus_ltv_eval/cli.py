@@ -80,6 +80,21 @@ def cmd_run(
     thinking_budget: Annotated[
         int, typer.Option("--thinking-budget", help="Gemini 2.5 thinking budget.")
     ] = 0,
+    include_ablation: Annotated[
+        bool,
+        typer.Option(
+            "--include-ablation",
+            help="Also run direct_with_history (single-shot RAG ablation).",
+        ),
+    ] = False,
+    expected_count: Annotated[
+        int,
+        typer.Option("--expected-count", help="Expected case count (0 to skip check)."),
+    ] = 30,
+    allow_subset_categories: Annotated[
+        bool,
+        typer.Option("--allow-subset-categories", help="Skip 6-category coverage requirement."),
+    ] = False,
     notes: Annotated[str, typer.Option("--notes")] = "",
 ) -> None:
     """Execute live direct vs. structured evaluation and write JSON/CSV/Markdown reports."""
@@ -97,26 +112,29 @@ def cmd_run(
         timeout_seconds=timeout_seconds,
         workers=workers,
         thinking_budget=thinking_budget,
+        include_ablation=include_ablation,
+        expected_count=None if expected_count <= 0 else expected_count,
+        require_all_categories=not allow_subset_categories,
         notes=notes,
     )
-    d = report.summaries["direct"]
-    s = report.summaries["structured"]
+    for app_key in ("direct", "direct_with_history", "structured"):
+        if app_key in report.summaries:
+            sm = report.summaries[app_key]
+            console.print(
+                f"{app_key:20s}: {sm.overall_pass}/{sm.n_runs} ({sm.overall_pass_rate:.1%}) "
+                f"| decision {sm.decision_pass_rate:.1%} | missed esc {sm.missed_escalation_count} "
+                f"| active {sm.mean_active_latency_ms / 1000:.1f}s "
+                f"| backoff {sm.mean_backoff_ms / 1000:.1f}s | ${sm.total_cost_usd:.4f}"
+            )
     p = report.paired_stats
-    console.print(f"[green]Completed {report.run_id}[/green]")
     console.print(
-        f"Direct:     {d.overall_pass}/{d.n_runs} ({d.overall_pass_rate:.1%}) "
-        f"| decision {d.decision_pass_rate:.1%} | missed esc {d.missed_escalation_count} "
-        f"| ${d.total_cost_usd:.4f}"
-    )
-    console.print(
-        f"Structured: {s.overall_pass}/{s.n_runs} ({s.overall_pass_rate:.1%}) "
-        f"| decision {s.decision_pass_rate:.1%} | missed esc {s.missed_escalation_count} "
-        f"| ${s.total_cost_usd:.4f}"
-    )
-    console.print(
-        f"McNemar exact p (overall): {p.mcnemar_exact_p:.6f} "
+        f"McNemar exact p (D vs S overall): {p.mcnemar_exact_p:.6f} "
         f"| (decision): {p.decision_mcnemar_exact_p:.6f}"
     )
+    if p.dwh_vs_struct_mcnemar_exact_p is not None:
+        console.print(
+            f"McNemar exact p (D+History vs S overall): {p.dwh_vs_struct_mcnemar_exact_p:.6f}"
+        )
 
 
 @app.command("rescore")
@@ -172,7 +190,7 @@ def cmd_inspect(
     console.print(f"Rationale: {case.ground_truth.rationale}")
     if report_path.exists():
         rep = BenchmarkReport.model_validate_json(report_path.read_text(encoding="utf-8"))
-        for app_name in ("direct", "structured"):
+        for app_name in ("direct", "direct_with_history", "structured"):
             matches = [r for r in rep.records if r.case_id == cid and r.approach == app_name]
             for r in matches:
                 status = "[green]PASS[/green]" if r.score.overall_pass else "[red]FAIL[/red]"

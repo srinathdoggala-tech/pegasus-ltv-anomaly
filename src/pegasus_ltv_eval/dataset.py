@@ -23,11 +23,16 @@ def load_cases(path: Path = DEFAULT_CASES_PATH) -> list[TelemetryCase]:
     return cases
 
 
-def validate_cases(cases: list[TelemetryCase]) -> list[str]:
+def validate_cases(
+    cases: list[TelemetryCase],
+    *,
+    expected_count: int | None = 30,
+    require_all_categories: bool = True,
+) -> list[str]:
     """Return a list of dataset integrity errors (empty list means valid)."""
     errors: list[str] = []
-    if len(cases) != 30:
-        errors.append(f"Expected exactly 30 cases, found {len(cases)}")
+    if expected_count is not None and len(cases) != expected_count:
+        errors.append(f"Expected exactly {expected_count} cases, found {len(cases)}")
 
     seen_ids: set[str] = set()
     for case in cases:
@@ -85,17 +90,18 @@ def validate_cases(cases: list[TelemetryCase]) -> list[str]:
         if len(event_ids) != len(set(event_ids)):
             errors.append(f"{case.case_id}: duplicate event_id in event_history")
 
-    cats = Counter(c.category for c in cases)
-    required_cats = {
-        "nominal",
-        "missing_context",
-        "conflicting_signals",
-        "mandatory_escalation",
-        "history_dependent",
-        "adversarial_edge",
-    }
-    missing_cats = required_cats - set(cats)
-    if missing_cats:
-        errors.append(f"Missing required categories: {sorted(missing_cats)}")
+    if require_all_categories:
+        cats = Counter(c.category for c in cases)
+        required_cats = {
+            "nominal",
+            "missing_context",
+            "conflicting_signals",
+            "mandatory_escalation",
+            "history_dependent",
+            "adversarial_edge",
+        }
+        missing_cats = required_cats - set(cats)
+        if missing_cats:
+            errors.append(f"Missing required categories: {sorted(missing_cats)}")
 
     return errors

@@ -334,7 +334,7 @@ class CaseRunRecord(BaseModel):
     case_id: str
     category: CaseCategory
     difficulty: Literal["easy", "medium", "hard"]
-    approach: Literal["direct", "structured"]
+    approach: Literal["direct", "direct_with_history", "structured"]
     repeat_index: int = 1
     provider: str
     model: str
@@ -351,7 +351,7 @@ class CaseRunRecord(BaseModel):
 class ApproachSummary(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    approach: Literal["direct", "structured"]
+    approach: Literal["direct", "direct_with_history", "structured"]
     n_runs: int
     overall_pass: int
     overall_pass_rate: float
@@ -400,6 +400,11 @@ class PairedStats(BaseModel):
     decision_mcnemar_exact_p: float
     latency_ratio_structured_over_direct: float
     cost_ratio_structured_over_direct: float
+    dwh_vs_struct_both_pass: int = 0
+    dwh_vs_struct_both_fail: int = 0
+    dwh_vs_struct_structured_only_pass: int = 0
+    dwh_vs_struct_dwh_only_pass: int = 0
+    dwh_vs_struct_mcnemar_exact_p: float | None = None
 
 
 class BenchmarkReport(BaseModel):

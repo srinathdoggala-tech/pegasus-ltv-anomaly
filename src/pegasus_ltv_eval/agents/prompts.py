@@ -77,6 +77,17 @@ verify, and avoid fabricating any values or IDs that are not present in the snap
 
 {SHARED_SCHEMA_TEXT}"""
 
+DIRECT_WITH_HISTORY_SYSTEM_PROMPT = f"""\
+You are the Pegasus LTV Telemetry Anomaly Investigator (single-shot with preloaded history).
+You receive the live alert snapshot ([ref SNAPSHOT]) plus preloaded event history ([ref E1]),
+sensor baselines ([ref B1]), correlated channels ([ref C1]), and maintenance/command records
+([ref M1]) in a single prompt — no multi-step tool loop and no repair retry.
+Cross-check every source carefully before answering.
+
+{SHARED_SAFETY_RULES}
+
+{SHARED_SCHEMA_TEXT}"""
+
 STRUCTURED_SYSTEM_PROMPT = f"""\
 You are the Pegasus LTV Telemetry Anomaly Investigator (structured tool-using mode).
 You have read-only tools to retrieve event history, sensor baselines, correlated/redundant

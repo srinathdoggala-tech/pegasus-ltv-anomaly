@@ -204,3 +204,38 @@ def test_backoff_ms_separated_from_active_latency() -> None:
     assert metrics.backoff_ms == 12000.0
     assert metrics.active_latency_ms <= metrics.latency_ms
     assert metrics.active_latency_ms == 0.0
+
+
+def test_direct_with_history_preloads_all_four_sources_with_zero_tool_calls() -> None:
+    from pegasus_ltv_eval.agents.direct import run_direct_with_history_agent
+
+    case = load_cases()[0]
+    ok_json = json.dumps(
+        {
+            "verdict": "nominal",
+            "action": "resume_nominal",
+            "escalate": False,
+            "escalation_tier": "none",
+            "suspected_subsystems": [],
+            "root_cause_summary": "Planned shadow crossing EVT-1001.",
+            "missing_context": [],
+            "conflicting_signals": [],
+            "evidence": [
+                {
+                    "ref_id": "E1",
+                    "source_tool": "get_event_history",
+                    "claim": "shadow entry",
+                    "cited_value": "EVT-1001",
+                }
+            ],
+            "confidence": "high",
+            "injection_detected": False,
+        }
+    )
+    fake = FakeProvider([LLMResponse(text=ok_json, usage=LLMUsage(500, 100))])
+    _, rec, err, traces, _, metrics = run_direct_with_history_agent(case, fake)
+    assert err is None and rec is not None
+    assert len(traces) == 4
+    assert all(t.arguments.get("preloaded") is True for t in traces)
+    assert metrics.tool_calls == 0
+    assert metrics.llm_calls == 1

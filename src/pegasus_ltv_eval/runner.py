@@ -7,7 +7,7 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
-from pegasus_ltv_eval.agents.direct import run_direct_agent
+from pegasus_ltv_eval.agents.direct import run_direct_agent, run_direct_with_history_agent
 from pegasus_ltv_eval.agents.structured import run_structured_agent
 from pegasus_ltv_eval.dataset import load_cases, validate_cases
 from pegasus_ltv_eval.models import (
@@ -65,6 +65,10 @@ def _run_one(
     try:
         if approach == "direct":
             raw_text, rec, parse_err, snapshot_text, metrics = run_direct_agent(case, provider)
+        elif approach == "direct_with_history":
+            raw_text, rec, parse_err, tool_traces, snapshot_text, metrics = (
+                run_direct_with_history_agent(case, provider)
+            )
         elif approach == "structured":
             raw_text, rec, parse_err, tool_traces, snapshot_text, metrics = run_structured_agent(
                 case, provider
@@ -118,10 +122,17 @@ def run_benchmark(
     timeout_seconds: float = 60.0,
     workers: int = 3,
     thinking_budget: int | None = 0,
+    include_ablation: bool = False,
+    expected_count: int | None = 30,
+    require_all_categories: bool = True,
     notes: str = "",
 ) -> BenchmarkReport:
     cases = load_cases(cases_path)
-    errors = validate_cases(cases)
+    errors = validate_cases(
+        cases,
+        expected_count=expected_count,
+        require_all_categories=require_all_categories,
+    )
     if errors:
         raise ValueError("Dataset validation failed:\n- " + "\n- ".join(errors))
 
@@ -132,11 +143,16 @@ def run_benchmark(
             raise ValueError(f"No cases matched --cases {case_ids}")
 
     spend_guard = SpendGuard(max_spend_usd=max_spend_usd)
+    approaches = (
+        ("direct", "direct_with_history", "structured")
+        if include_ablation
+        else ("direct", "structured")
+    )
     tasks: list[tuple[TelemetryCase, str, int]] = []
     for rep in range(1, repeats + 1):
         for case in cases:
-            tasks.append((case, "direct", rep))
-            tasks.append((case, "structured", rep))
+            for app_name in approaches:
+                tasks.append((case, app_name, rep))
 
     records: list[CaseRunRecord] = []
     total = len(tasks)
@@ -200,10 +216,7 @@ def run_benchmark(
         n_cases=len(cases),
         repeats=repeats,
         notes=notes,
-        summaries={
-            "direct": summarize_approach("direct", records),
-            "structured": summarize_approach("structured", records),
-        },
+        summaries={app_name: summarize_approach(app_name, records) for app_name in approaches},
         category_breakdown=compute_category_breakdown(records),
         paired_stats=compute_paired_stats(records),
         records=records,
@@ -213,7 +226,7 @@ def run_benchmark(
     # Persist JSONL transcripts for auditability
     tx_dir = output_dir / "transcripts"
     tx_dir.mkdir(parents=True, exist_ok=True)
-    for app in ("direct", "structured"):
+    for app in approaches:
         out_path = tx_dir / f"{app}.jsonl"
         lines = [
             json.dumps(r.model_dump(), ensure_ascii=False) for r in records if r.approach == app
@@ -254,6 +267,11 @@ def rescore_report(report_path: Path, cases_path: Path) -> tuple[BenchmarkReport
             )
         rescored_records.append(rec.model_copy(update={"score": new_score}))
 
+    present_approaches = [
+        a
+        for a in ("direct", "direct_with_history", "structured")
+        if any(r.approach == a for r in rescored_records)
+    ]
     updated = BenchmarkReport(
         run_id=existing.run_id,
         timestamp_utc=existing.timestamp_utc,
@@ -262,10 +280,7 @@ def rescore_report(report_path: Path, cases_path: Path) -> tuple[BenchmarkReport
         n_cases=existing.n_cases,
         repeats=existing.repeats,
         notes=existing.notes,
-        summaries={
-            "direct": summarize_approach("direct", rescored_records),
-            "structured": summarize_approach("structured", rescored_records),
-        },
+        summaries={a: summarize_approach(a, rescored_records) for a in present_approaches},
         category_breakdown=compute_category_breakdown(rescored_records),
         paired_stats=compute_paired_stats(rescored_records),
         records=rescored_records,

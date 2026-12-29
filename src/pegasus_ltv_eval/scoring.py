@@ -441,7 +441,7 @@ def compute_category_breakdown(
     out: dict[str, dict[str, dict[str, Any]]] = {}
     for cat in cats:
         out[cat] = {}
-        for app in ("direct", "structured"):
+        for app in ("direct", "direct_with_history", "structured"):
             sub = [r for r in records if r.category == cat and r.approach == app]
             if not sub:
                 continue
@@ -506,6 +506,20 @@ def compute_paired_stats(records: list[CaseRunRecord]) -> PairedStats:
     d_cost = sum(direct_costs) / len(direct_costs) if direct_costs else 1.0
     s_cost = sum(struct_costs) / len(struct_costs) if struct_costs else 0.0
 
+    dwh_bp = dwh_bf = dwh_so = dwh_do = 0
+    for pair in by_key.values():
+        if "direct_with_history" in pair and "structured" in pair:
+            h, s = pair["direct_with_history"], pair["structured"]
+            if h.score.overall_pass and s.score.overall_pass:
+                dwh_bp += 1
+            elif s.score.overall_pass and not h.score.overall_pass:
+                dwh_so += 1
+            elif h.score.overall_pass and not s.score.overall_pass:
+                dwh_do += 1
+            else:
+                dwh_bf += 1
+
+    has_dwh = (dwh_bp + dwh_bf + dwh_so + dwh_do) > 0
     return PairedStats(
         n_pairs=n_pairs,
         both_pass=both_pass,
@@ -520,4 +534,9 @@ def compute_paired_stats(records: list[CaseRunRecord]) -> PairedStats:
         decision_mcnemar_exact_p=mcnemar_exact_p(dec_so, dec_do),
         latency_ratio_structured_over_direct=round(s_lat / d_lat, 2) if d_lat > 0 else 0.0,
         cost_ratio_structured_over_direct=round(s_cost / d_cost, 2) if d_cost > 0 else 0.0,
+        dwh_vs_struct_both_pass=dwh_bp,
+        dwh_vs_struct_both_fail=dwh_bf,
+        dwh_vs_struct_structured_only_pass=dwh_so,
+        dwh_vs_struct_dwh_only_pass=dwh_do,
+        dwh_vs_struct_mcnemar_exact_p=mcnemar_exact_p(dwh_so, dwh_do) if has_dwh else None,
     )
