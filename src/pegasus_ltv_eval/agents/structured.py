@@ -45,6 +45,7 @@ def run_structured_agent(
     total_out = 0
     total_cached = 0
     total_thought = 0
+    total_backoff_ms = 0.0
     llm_calls = 0
     repairs = 0
     final_text = ""
@@ -70,6 +71,7 @@ def run_structured_agent(
         total_out += resp.usage.output_tokens
         total_cached += resp.usage.cached_tokens
         total_thought += resp.usage.thought_tokens
+        total_backoff_ms += resp.backoff_ms
 
         if resp.tool_calls:
             messages.append(
@@ -133,9 +135,12 @@ def run_structured_agent(
         break
 
     latency_ms = (time.perf_counter() - t0) * 1000.0
+    active_ms = max(0.0, latency_ms - total_backoff_ms)
     cost = estimate_cost_usd(provider.model, total_in, total_out, total_cached, total_thought)
     metrics = RunMetrics(
         latency_ms=round(latency_ms, 2),
+        backoff_ms=round(total_backoff_ms, 2),
+        active_latency_ms=round(active_ms, 2),
         input_tokens=total_in,
         output_tokens=total_out,
         cached_tokens=total_cached,

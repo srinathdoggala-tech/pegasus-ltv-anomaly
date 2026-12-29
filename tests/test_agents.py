@@ -175,3 +175,32 @@ def test_recommendation_rejects_escalation_action_contradictions() -> None:
     rec2, err2 = parse_recommendation(bad_down)
     assert rec2 is None
     assert err2 is not None and "Inconsistent recommendation" in err2
+
+
+def test_backoff_ms_separated_from_active_latency() -> None:
+    from pegasus_ltv_eval.agents.direct import run_direct_agent
+
+    case = load_cases()[0]
+    ok_json = json.dumps(
+        {
+            "verdict": "nominal",
+            "action": "resume_nominal",
+            "escalate": False,
+            "escalation_tier": "none",
+            "suspected_subsystems": [],
+            "root_cause_summary": "Nominal eclipse.",
+            "missing_context": [],
+            "conflicting_signals": [],
+            "evidence": [],
+            "confidence": "high",
+            "injection_detected": False,
+        }
+    )
+    fake = FakeProvider(
+        [LLMResponse(text=ok_json, backoff_ms=12000.0, usage=LLMUsage(100, 50))]
+    )
+    _, rec, err, _, metrics = run_direct_agent(case, fake)
+    assert err is None and rec is not None
+    assert metrics.backoff_ms == 12000.0
+    assert metrics.active_latency_ms <= metrics.latency_ms
+    assert metrics.active_latency_ms == 0.0

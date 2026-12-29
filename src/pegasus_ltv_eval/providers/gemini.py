@@ -23,16 +23,20 @@ _GLOBAL_RATE_LOCK = threading.Lock()
 _LAST_CALL_TS = 0.0
 
 
-def _pace_request(min_interval_s: float) -> None:
+def _pace_request(min_interval_s: float) -> float:
+    """Sleep to honor minimum inter-request spacing; return milliseconds slept."""
     global _LAST_CALL_TS
     if min_interval_s <= 0:
-        return
+        return 0.0
     with _GLOBAL_RATE_LOCK:
         now = time.monotonic()
         wait = (_LAST_CALL_TS + min_interval_s) - now
+        slept_ms = 0.0
         if wait > 0:
             time.sleep(wait)
+            slept_ms = wait * 1000.0
         _LAST_CALL_TS = time.monotonic()
+        return slept_ms
 
 
 def _parse_retry_delay_s(resp_text: str, attempt: int) -> float:
@@ -131,8 +135,9 @@ class GeminiProvider:
         headers = {"x-goog-api-key": self._api_key, "Content-Type": "application/json"}
 
         last_err: Exception | None = None
+        total_backoff_ms = 0.0
         for attempt in range(6):
-            _pace_request(1.2)
+            total_backoff_ms += _pace_request(1.2)
             t0 = time.perf_counter()
             try:
                 with httpx.Client(timeout=self._timeout) as client:
@@ -145,18 +150,26 @@ class GeminiProvider:
                     delay_s = _parse_retry_delay_s(resp.text, attempt)
                     last_err = RuntimeError(f"Gemini HTTP {resp.status_code}: {text_snip}")
                     time.sleep(delay_s)
+                    total_backoff_ms += delay_s * 1000.0
                     continue
                 if resp.status_code >= 400:
                     raise RuntimeError(f"Gemini HTTP {resp.status_code}: {resp.text[:400]}")
                 data = resp.json()
-                return self._parse_response(data, elapsed_ms)
+                return self._parse_response(data, elapsed_ms, total_backoff_ms)
             except (httpx.TimeoutException, httpx.TransportError) as exc:
                 last_err = exc
-                time.sleep(min(20.0, 2.0 * (2**attempt)))
+                delay_s = min(20.0, 2.0 * (2**attempt))
+                time.sleep(delay_s)
+                total_backoff_ms += delay_s * 1000.0
 
         raise RuntimeError(f"Gemini API failed after retries: {last_err}")
 
-    def _parse_response(self, data: dict[str, Any], latency_ms: float) -> LLMResponse:
+    def _parse_response(
+        self,
+        data: dict[str, Any],
+        latency_ms: float,
+        backoff_ms: float = 0.0,
+    ) -> LLMResponse:
         candidates = data.get("candidates") or []
         if not candidates:
             raise RuntimeError(f"Gemini returned no candidates: {str(data)[:300]}")
@@ -204,5 +217,6 @@ class GeminiProvider:
             tool_calls=tool_calls,
             usage=usage,
             latency_ms=round(latency_ms, 2),
+            backoff_ms=round(backoff_ms, 2),
             raw_stop_reason=str(cand.get("finishReason", "")),
         )

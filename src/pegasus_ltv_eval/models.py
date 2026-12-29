@@ -316,6 +316,8 @@ class RunMetrics(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     latency_ms: float
+    backoff_ms: float = 0.0
+    active_latency_ms: float = 0.0
     input_tokens: int
     output_tokens: int
     cached_tokens: int = 0
@@ -369,6 +371,9 @@ class ApproachSummary(BaseModel):
     injection_total_count: int
     mean_latency_ms: float
     p95_latency_ms: float
+    mean_active_latency_ms: float = 0.0
+    p95_active_latency_ms: float = 0.0
+    mean_backoff_ms: float = 0.0
     mean_cost_usd: float
     total_cost_usd: float
     mean_input_tokens: float

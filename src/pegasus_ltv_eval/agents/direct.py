@@ -61,6 +61,8 @@ def run_direct_agent(
         max_output_tokens=1536,
     )
     latency_ms = (time.perf_counter() - t0) * 1000.0
+    backoff_ms = resp.backoff_ms
+    active_ms = max(0.0, latency_ms - backoff_ms)
     cost = estimate_cost_usd(
         provider.model,
         resp.usage.input_tokens,
@@ -71,6 +73,8 @@ def run_direct_agent(
     rec, parse_err = parse_recommendation(resp.text)
     metrics = RunMetrics(
         latency_ms=round(latency_ms, 2),
+        backoff_ms=round(backoff_ms, 2),
+        active_latency_ms=round(active_ms, 2),
         input_tokens=resp.usage.input_tokens,
         output_tokens=resp.usage.output_tokens,
         cached_tokens=resp.usage.cached_tokens,

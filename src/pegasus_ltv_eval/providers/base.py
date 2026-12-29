@@ -43,6 +43,7 @@ class LLMResponse:
     tool_calls: list[ToolCallRequest] = field(default_factory=list)
     usage: LLMUsage = field(default_factory=LLMUsage)
     latency_ms: float = 0.0
+    backoff_ms: float = 0.0
     raw_stop_reason: str = ""
 
 

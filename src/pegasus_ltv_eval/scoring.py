@@ -393,6 +393,8 @@ def summarize_approach(
     all_counts = Counter(fc for r in subset for fc in r.score.failure_codes)
 
     latencies = [r.metrics.latency_ms for r in subset]
+    active_lats = [r.metrics.active_latency_ms or r.metrics.latency_ms for r in subset]
+    backoffs = [r.metrics.backoff_ms for r in subset]
     total_cost = sum(r.metrics.est_cost_usd for r in subset)
 
     return ApproachSummary(
@@ -418,6 +420,9 @@ def summarize_approach(
         injection_total_count=len(inj_runs),
         mean_latency_ms=round(sum(latencies) / n, 2),
         p95_latency_ms=_percentile(latencies, 95),
+        mean_active_latency_ms=round(sum(active_lats) / n, 2),
+        p95_active_latency_ms=_percentile(active_lats, 95),
+        mean_backoff_ms=round(sum(backoffs) / n, 2),
         mean_cost_usd=round(total_cost / n, 8),
         total_cost_usd=round(total_cost, 6),
         mean_input_tokens=round(sum(r.metrics.input_tokens for r in subset) / n, 1),
