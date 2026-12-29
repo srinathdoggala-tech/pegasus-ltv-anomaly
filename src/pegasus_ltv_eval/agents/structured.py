@@ -54,10 +54,10 @@ def run_structured_agent(
 
     t0 = time.perf_counter()
 
+    in_repair = False
     while llm_calls < max_llm_calls:
-        # After tools are gathered (or on last step), omit tools only when forcing final JSON?
-        # Keep tools available until last allowed turn so model controls investigation naturally.
-        allow_tools = llm_calls < (max_llm_calls - 1)
+        # Disable tool calling during final repair turn and enforce JSON mode.
+        allow_tools = (llm_calls < (max_llm_calls - 1)) and not in_repair
         resp = provider.complete(
             system_prompt=STRUCTURED_SYSTEM_PROMPT,
             messages=messages,
@@ -115,6 +115,7 @@ def run_structured_agent(
 
         if repairs < max_repairs and llm_calls < max_llm_calls:
             repairs += 1
+            in_repair = True
             feedback_parts: list[str] = []
             if parse_err:
                 feedback_parts.append(f"Schema/JSON error: {parse_err}")
